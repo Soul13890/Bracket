@@ -3,13 +3,14 @@ import React from 'react';
 
 import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
 
-  return (
+  return (    
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
@@ -19,17 +20,24 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
+          title: 'Accueil',
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
         }}
       />
       <Tabs.Screen
-        name="explore"
+        name="create"
         options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
+          title: 'Créer un tournoi',
+          tabBarIcon: ({ color }) => <Ionicons  size={28} name="add-circle-outline" color={color} />,
         }}
       />
-    </Tabs>
+      <Tabs.Screen
+        name="tournaments"
+        options={{
+          title: 'Liste des tournois',
+          tabBarIcon: ({ color }) => <Ionicons size={28} name="trophy-outline" color={color} />,
+        }}
+      /> 
+    </Tabs>  
   );
 }
