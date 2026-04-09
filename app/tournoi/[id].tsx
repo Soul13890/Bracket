@@ -1,16 +1,19 @@
+import { useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import {
-  View,
-  Text,
-  TouchableOpacity,
+  Animated,
   ScrollView,
   StyleSheet,
-  Animated,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { useEffect, useState, useRef } from "react";
-import { useLocalSearchParams } from "expo-router";
-import { getTournois, updateTournoi, Tournoi } from "../utils/storage";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ConfettiCannon from "react-native-confetti-cannon";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import { getTournois, Tournoi, updateTournoi } from "../utils/storage";
 
 type Joueur = { id: string; name: string };
 type Match = { id: string; joueur1: Joueur; joueur2: Joueur; gagnant?: Joueur };
@@ -460,122 +463,125 @@ export default function TournoiDetail() {
           </View>
         )}
 
-        <Animated.ScrollView
-          style={{ flex: 1, backgroundColor: "#111", opacity: fade }}
-          contentContainerStyle={{
-            flexGrow: 1,
-            alignItems: "center",
-            padding: 30,
-          }}
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={[styles.title, { marginBottom: 30 }]}>
-            🏆 Classement final
-          </Text>
-
-          {/* Podium centré et animé */}
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "flex-end",
-              justifyContent: "center",
-              marginBottom: 40,
+        <SafeAreaView style={{ flex: 1, backgroundColor: "#111" }}>
+          <Animated.ScrollView
+            style={{ flex: 1, backgroundColor: "#111", opacity: fade }}
+            contentContainerStyle={{
+              flexGrow: 1,
+              alignItems: "center",
+              paddingHorizontal: 30,
+              paddingBottom: 30,
             }}
+            showsVerticalScrollIndicator={false}
           >
-            {/* 🥈 */}
-            {top3[1] && (
-              <Animated.View
-                style={[
-                  { alignItems: "center", marginHorizontal: 10 },
-                  translate(anim2, 150),
-                ]}
-              >
-                <Text style={{ fontSize: 30, marginBottom: 10 }}>🥈</Text>
-                <View
-                  style={{
-                    height: 90,
-                    width: 75,
-                    backgroundColor: "#C0C0C0",
-                    borderRadius: 10,
-                    justifyContent: "center",
-                    alignItems: "center",
-                  }}
-                >
-                  <Text style={{ fontWeight: "bold" }}>2</Text>
-                </View>
-                <Text style={{ color: "#fff", marginTop: 6 }}>
-                  {top3[1].name}
-                </Text>
-              </Animated.View>
-            )}
+            <Text style={[styles.title, { marginBottom: 30 }]}>
+              🏆 Classement final
+            </Text>
 
-            {/* 🥇 */}
-            {top3[0] && (
-              <Animated.View
-                style={[
-                  { alignItems: "center", marginHorizontal: 10 },
-                  translate(anim1, 200),
-                ]}
-              >
-                <Text style={{ fontSize: 36, marginBottom: 10 }}>🥇</Text>
+            {/* Podium centré et animé */}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "flex-end",
+                justifyContent: "center",
+                marginBottom: 40,
+              }}
+            >
+              {/* 🥈 */}
+              {top3[1] && (
                 <Animated.View
                   style={[
-                    {
-                      height: 120,
-                      width: 90,
-                      backgroundColor: "#FFD700",
-                      borderRadius: 12,
-                      justifyContent: "center",
-                      alignItems: "center",
-                    },
-                    glowStyle,
+                    { alignItems: "center", marginHorizontal: 10 },
+                    translate(anim2, 150),
                   ]}
                 >
-                  <Text style={{ fontWeight: "bold", fontSize: 20 }}>1</Text>
+                  <Text style={{ fontSize: 30, marginBottom: 10 }}>🥈</Text>
+                  <View
+                    style={{
+                      height: 90,
+                      width: 75,
+                      backgroundColor: "#C0C0C0",
+                      borderRadius: 10,
+                      justifyContent: "center",
+                      alignItems: "center",
+                    }}
+                  >
+                    <Text style={{ fontWeight: "bold" }}>2</Text>
+                  </View>
+                  <Text style={{ color: "#fff", marginTop: 6 }}>
+                    {top3[1].name}
+                  </Text>
                 </Animated.View>
-                <Text
-                  style={{ color: "#fff", marginTop: 6, fontWeight: "bold" }}
-                >
-                  {top3[0].name}
-                </Text>
-              </Animated.View>
-            )}
+              )}
 
-            {/* 🥉 */}
-            {top3[2] && (
-              <Animated.View
-                style={[
-                  { alignItems: "center", marginHorizontal: 10 },
-                  translate(anim3, 120),
-                ]}
-              >
-                <Text style={{ fontSize: 28, marginBottom: 10 }}>🥉</Text>
-                <View
-                  style={{
-                    height: 70,
-                    width: 75,
-                    backgroundColor: "#CD7F32",
-                    borderRadius: 10,
-                    justifyContent: "center",
-                    alignItems: "center",
-                  }}
+              {/* 🥇 */}
+              {top3[0] && (
+                <Animated.View
+                  style={[
+                    { alignItems: "center", marginHorizontal: 10 },
+                    translate(anim1, 200),
+                  ]}
                 >
-                  <Text style={{ fontWeight: "bold" }}>3</Text>
-                </View>
-                <Text style={{ color: "#fff", marginTop: 6 }}>
-                  {top3[2].name}
-                </Text>
-              </Animated.View>
-            )}
-          </View>
+                  <Text style={{ fontSize: 36, marginBottom: 10 }}>🥇</Text>
+                  <Animated.View
+                    style={[
+                      {
+                        height: 120,
+                        width: 90,
+                        backgroundColor: "#FFD700",
+                        borderRadius: 12,
+                        justifyContent: "center",
+                        alignItems: "center",
+                      },
+                      glowStyle,
+                    ]}
+                  >
+                    <Text style={{ fontWeight: "bold", fontSize: 20 }}>1</Text>
+                  </Animated.View>
+                  <Text
+                    style={{ color: "#fff", marginTop: 6, fontWeight: "bold" }}
+                  >
+                    {top3[0].name}
+                  </Text>
+                </Animated.View>
+              )}
 
-          {/* Autres joueurs */}
-          {others.map((j, idx) => (
-            <Text key={j.id} style={styles.classement}>
-              {idx + 4}. {j.name}
-            </Text>
-          ))}
-        </Animated.ScrollView>
+              {/* 🥉 */}
+              {top3[2] && (
+                <Animated.View
+                  style={[
+                    { alignItems: "center", marginHorizontal: 10 },
+                    translate(anim3, 120),
+                  ]}
+                >
+                  <Text style={{ fontSize: 28, marginBottom: 10 }}>🥉</Text>
+                  <View
+                    style={{
+                      height: 70,
+                      width: 75,
+                      backgroundColor: "#CD7F32",
+                      borderRadius: 10,
+                      justifyContent: "center",
+                      alignItems: "center",
+                    }}
+                  >
+                    <Text style={{ fontWeight: "bold" }}>3</Text>
+                  </View>
+                  <Text style={{ color: "#fff", marginTop: 6 }}>
+                    {top3[2].name}
+                  </Text>
+                </Animated.View>
+              )}
+            </View>
+
+            {/* Autres joueurs */}
+            {others.map((j, idx) => (
+              <Text key={j.id} style={styles.classement}>
+                {idx + 4}. {j.name}
+              </Text>
+            ))}
+          </Animated.ScrollView>
+        </SafeAreaView>
       </>
     );
   }
