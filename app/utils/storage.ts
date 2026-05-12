@@ -1,20 +1,26 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Int32 } from 'react-native/Libraries/Types/CodegenTypes';
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type Joueur = { id: string; name: string };
-export type Match = { id: string; joueur1: Joueur; joueur2: Joueur; gagnant?: Joueur };
+export type Match = {
+  id: string;
+  joueur1: Joueur;
+  joueur2: Joueur;
+  gagnant?: Joueur;
+  score1?: number;
+  score2?: number;
+};
 export type Round = { id: string; matches: Match[] };
 
 export type Tournoi = {
   id: string;
-  type: 'simple' | 'double' | 'swiss';
+  type: "simple" | "double" | "swiss";
   participants: string[];
   nom: string;
   rounds?: Round[];
-  nbSwissRounds?: number;  
+  nbSwissRounds?: number;
 };
 
-const TOURNAMENT_KEY = '@tournois';
+const TOURNAMENT_KEY = "@tournois";
 
 export const getTournois = async (): Promise<Tournoi[]> => {
   try {
@@ -24,7 +30,7 @@ export const getTournois = async (): Promise<Tournoi[]> => {
 
     return JSON.parse(data);
   } catch (error) {
-    console.error('Erreur getTournois:', error);
+    console.error("Erreur getTournois:", error);
     return [];
   }
 };
@@ -33,15 +39,15 @@ export const saveTournoi = async (tournoi: Tournoi) => {
   try {
     const tournois = await getTournois();
 
-    console.log('Avant push:', tournois);
+    console.log("Avant push:", tournois);
 
     tournois.push(tournoi);
 
     await AsyncStorage.setItem(TOURNAMENT_KEY, JSON.stringify(tournois));
 
-    console.log('Sauvegarde réussie');
+    console.log("Sauvegarde réussie");
   } catch (error) {
-    console.error('Erreur saveTournoi:', error);
+    console.error("Erreur saveTournoi:", error);
   }
 };
 

@@ -2,9 +2,11 @@ import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -16,7 +18,14 @@ import {
 import { getTournois, Tournoi, updateTournoi } from "../utils/storage";
 
 type Joueur = { id: string; name: string };
-type Match = { id: string; joueur1: Joueur; joueur2: Joueur; gagnant?: Joueur };
+type Match = {
+  id: string;
+  joueur1: Joueur;
+  joueur2: Joueur;
+  gagnant?: Joueur;
+  score1?: number;
+  score2?: number;
+};
 type Round = { id: string; matches: Match[] };
 
 export default function TournoiDetail() {
@@ -27,6 +36,13 @@ export default function TournoiDetail() {
   const [showClassement, setShowClassement] = useState(false);
   const [classement, setClassement] = useState<Joueur[]>([]);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [selectedMatch, setSelectedMatch] = useState<{
+    roundIndex: number;
+    matchIndex: number;
+  } | null>(null);
+  const [modalScore1, setModalScore1] = useState("");
+  const [modalScore2, setModalScore2] = useState("");
+  const modalAnim = useRef(new Animated.Value(0)).current;
   const insets = useSafeAreaInsets();
 
   // 🎬 animations
@@ -156,6 +172,8 @@ export default function TournoiDetail() {
             joueur1: participants[i],
             joueur2: { id: "bye", name: "BYE" },
             gagnant: participants[i],
+            score1: 1,
+            score2: 0,
           });
         }
       }
@@ -168,6 +186,118 @@ export default function TournoiDetail() {
     loadTournoi();
   }, [id]);
 
+  const persistRounds = async (newRounds: Round[]) => {
+    setRounds(newRounds);
+    if (tournoi) {
+      await updateTournoi({ ...tournoi, rounds: newRounds });
+    }
+  };
+
+  useEffect(() => {
+    Animated.timing(modalAnim, {
+      toValue: selectedMatch ? 1 : 0,
+      duration: 220,
+      useNativeDriver: true,
+    }).start();
+  }, [selectedMatch]);
+
+  const openMatchModal = (roundIndex: number, matchIndex: number) => {
+    modalAnim.setValue(0);
+    const match = rounds[roundIndex].matches[matchIndex];
+    setSelectedMatch({ roundIndex, matchIndex });
+    setModalScore1(match.score1?.toString() ?? "");
+    setModalScore2(match.score2?.toString() ?? "");
+  };
+
+  const closeMatchModal = () => {
+    setSelectedMatch(null);
+  };
+
+  const saveMatchModal = async () => {
+    if (!selectedMatch) return;
+
+    const newRounds = [...rounds];
+    const match =
+      newRounds[selectedMatch.roundIndex].matches[selectedMatch.matchIndex];
+    const cleaned1 = modalScore1.trim();
+    const cleaned2 = modalScore2.trim();
+    const score1 = cleaned1 === "" ? NaN : Number(cleaned1);
+    const score2 = cleaned2 === "" ? NaN : Number(cleaned2);
+
+    if (Number.isFinite(score1)) {
+      match.score1 = score1;
+    } else {
+      match.score1 = undefined;
+    }
+
+    if (match.joueur2.id === "bye") {
+      match.score2 = 0;
+      if (!Number.isFinite(score1)) {
+        match.score1 = 1;
+      }
+    } else if (Number.isFinite(score2)) {
+      match.score2 = score2;
+    } else {
+      match.score2 = undefined;
+    }
+
+    if (
+      typeof match.score1 === "number" &&
+      typeof match.score2 === "number" &&
+      match.score1 !== match.score2
+    ) {
+      match.gagnant =
+        match.score1 > match.score2 ? match.joueur1 : match.joueur2;
+    } else {
+      match.gagnant = undefined;
+    }
+
+    setRounds(newRounds);
+    if (tournoi) {
+      await updateTournoi({ ...tournoi, rounds: newRounds });
+    }
+    closeMatchModal();
+  };
+
+  const updateMatchScore = async (
+    roundIndex: number,
+    matchIndex: number,
+    playerIndex: 1 | 2,
+    rawScore: string,
+  ) => {
+    if (roundLocked.has(roundIndex)) return;
+
+    const newRounds = [...rounds];
+    const match = newRounds[roundIndex].matches[matchIndex];
+    const cleaned = rawScore.trim();
+    const score = cleaned === "" ? NaN : Number(cleaned);
+
+    if (Number.isFinite(score)) {
+      if (playerIndex === 1) {
+        match.score1 = score;
+      } else {
+        match.score2 = score;
+      }
+    } else {
+      if (playerIndex === 1) {
+        match.score1 = undefined;
+      } else {
+        match.score2 = undefined;
+      }
+    }
+
+    if (
+      typeof match.score1 === "number" &&
+      typeof match.score2 === "number" &&
+      match.score1 !== match.score2
+    ) {
+      match.gagnant =
+        match.score1 > match.score2 ? match.joueur1 : match.joueur2;
+    }
+
+    await persistRounds(newRounds);
+  };
+
   const jouerMatch = async (
     roundIndex: number,
     matchIndex: number,
@@ -176,10 +306,22 @@ export default function TournoiDetail() {
     if (roundLocked.has(roundIndex)) return;
 
     const newRounds = [...rounds];
-    newRounds[roundIndex].matches[matchIndex].gagnant = gagnant;
+    const match = newRounds[roundIndex].matches[matchIndex];
+    match.gagnant = gagnant;
+
+    const scoresSet =
+      typeof match.score1 === "number" && typeof match.score2 === "number";
+
+    if (!scoresSet) {
+      match.score1 = gagnant.id === match.joueur1.id ? 1 : 0;
+      match.score2 = gagnant.id === match.joueur2.id ? 1 : 0;
+    } else if (match.score1 === match.score2) {
+      match.score1 = gagnant.id === match.joueur1.id ? 1 : 0;
+      match.score2 = gagnant.id === match.joueur2.id ? 1 : 0;
+    }
+
     setRounds(newRounds);
 
-    // Sauvegarder l’avancement
     if (tournoi) {
       await updateTournoi({ ...tournoi, rounds: newRounds });
     }
@@ -248,6 +390,8 @@ export default function TournoiDetail() {
           joueur1: winners[i],
           joueur2: { id: "bye", name: "BYE" },
           gagnant: winners[i],
+          score1: 1,
+          score2: 0,
         });
       }
     }
@@ -274,8 +418,21 @@ export default function TournoiDetail() {
 
     rounds.forEach((round) => {
       round.matches.forEach((m) => {
-        if (m.gagnant) {
-          scores[m.gagnant.id] += 1;
+        if (m.joueur1.id !== "bye") {
+          scores[m.joueur1.id] +=
+            typeof m.score1 === "number"
+              ? m.score1
+              : m.gagnant?.id === m.joueur1.id
+                ? 1
+                : 0;
+        }
+        if (m.joueur2.id !== "bye") {
+          scores[m.joueur2.id] +=
+            typeof m.score2 === "number"
+              ? m.score2
+              : m.gagnant?.id === m.joueur2.id
+                ? 1
+                : 0;
         }
       });
     });
@@ -365,22 +522,28 @@ export default function TournoiDetail() {
 
       currentRounds.forEach((round) => {
         round.matches.forEach((m) => {
-          if (!m.gagnant) return;
-
           if (m.joueur1.id !== "bye") {
             if (!scores[m.joueur1.id]) {
               scores[m.joueur1.id] = { joueur: m.joueur1, points: 0 };
             }
+            scores[m.joueur1.id].points +=
+              typeof m.score1 === "number"
+                ? m.score1
+                : m.gagnant?.id === m.joueur1.id
+                  ? 1
+                  : 0;
           }
 
           if (m.joueur2.id !== "bye") {
             if (!scores[m.joueur2.id]) {
               scores[m.joueur2.id] = { joueur: m.joueur2, points: 0 };
             }
-          }
-
-          if (m.gagnant.id !== "bye") {
-            scores[m.gagnant.id].points += 1;
+            scores[m.joueur2.id].points +=
+              typeof m.score2 === "number"
+                ? m.score2
+                : m.gagnant?.id === m.joueur2.id
+                  ? 1
+                  : 0;
           }
         });
       });
@@ -586,44 +749,151 @@ export default function TournoiDetail() {
     );
   }
 
+  const currentMatch =
+    selectedMatch && rounds[selectedMatch.roundIndex]
+      ? rounds[selectedMatch.roundIndex].matches[selectedMatch.matchIndex]
+      : null;
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: "#111" }}
       contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 50 }}
     >
+      <Modal
+        visible={selectedMatch !== null}
+        transparent
+        animationType="none"
+        onRequestClose={closeMatchModal}
+      >
+        <View style={styles.modalOverlay}>
+          <Animated.View
+            style={[
+              styles.modalContent,
+              {
+                opacity: modalAnim,
+                transform: [
+                  {
+                    translateY: modalAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [30, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <Text style={styles.modalTitle}>
+              Match {selectedMatch ? selectedMatch.matchIndex + 1 : ""}
+            </Text>
+            <View style={styles.modalMatchRow}>
+              <View style={styles.modalMatchColumn}>
+                <Text style={styles.modalLabel}>
+                  {currentMatch?.joueur1.name}
+                </Text>
+                <TextInput
+                  style={styles.modalScoreInput}
+                  value={modalScore1}
+                  onChangeText={setModalScore1}
+                  keyboardType="numeric"
+                  placeholder="Score"
+                  placeholderTextColor="#888"
+                  editable={!roundLocked.has(selectedMatch?.roundIndex ?? -1)}
+                />
+              </View>
+
+              <Text style={styles.modalVs}>vs</Text>
+
+              <View style={styles.modalMatchColumn}>
+                <Text style={styles.modalLabel}>
+                  {currentMatch?.joueur2.name}
+                </Text>
+                <TextInput
+                  style={styles.modalScoreInput}
+                  value={modalScore2}
+                  onChangeText={setModalScore2}
+                  keyboardType="numeric"
+                  placeholder="Score"
+                  placeholderTextColor="#888"
+                  editable={
+                    !roundLocked.has(selectedMatch?.roundIndex ?? -1) &&
+                    currentMatch?.joueur2.id !== "bye"
+                  }
+                />
+              </View>
+            </View>
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={styles.modalButtonSecondary}
+                onPress={closeMatchModal}
+              >
+                <Text style={styles.modalButtonText}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalButtonPrimary}
+                onPress={saveMatchModal}
+              >
+                <Text style={styles.modalButtonText}>Enregistrer</Text>
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        </View>
+      </Modal>
+
       {rounds.map((round, roundIndex) => (
         <View key={round.id} style={styles.round}>
           <Text style={styles.roundTitle}>Round {round.id}</Text>
           <View style={styles.matches}>
             {round.matches.map((match, matchIndex) => (
               <View key={match.id} style={styles.match}>
-                <TouchableOpacity
-                  onPress={() =>
-                    jouerMatch(roundIndex, matchIndex, match.joueur1)
-                  }
+                <View
                   style={[
                     styles.player,
                     match.gagnant?.id === match.joueur1.id && styles.winner,
                     roundLocked.has(roundIndex) && styles.locked,
                   ]}
                 >
-                  <Text style={styles.playerText}>{match.joueur1.name}</Text>
-                </TouchableOpacity>
+                  <View style={styles.playerRow}>
+                    <TouchableOpacity
+                      onPress={() => openMatchModal(roundIndex, matchIndex)}
+                      style={styles.playerNameArea}
+                    >
+                      <Text style={styles.playerText}>
+                        {match.joueur1.name}
+                      </Text>
+                    </TouchableOpacity>
+                    <Text style={[styles.scoreText, styles.scoreRight]}>
+                      {match.score1 !== undefined ? match.score1 : "-"}
+                    </Text>
+                  </View>
+                </View>
 
                 <Text style={{ color: "white", marginHorizontal: 5 }}>vs</Text>
 
-                <TouchableOpacity
-                  onPress={() =>
-                    jouerMatch(roundIndex, matchIndex, match.joueur2)
-                  }
+                <View
                   style={[
                     styles.player,
                     match.gagnant?.id === match.joueur2.id && styles.winner,
                     roundLocked.has(roundIndex) && styles.locked,
                   ]}
                 >
-                  <Text style={styles.playerText}>{match.joueur2.name}</Text>
-                </TouchableOpacity>
+                  <View style={styles.playerRow}>
+                    <Text style={[styles.scoreText, styles.scoreLeft]}>
+                      {match.joueur2.id === "bye"
+                        ? "-"
+                        : match.score2 !== undefined
+                          ? match.score2
+                          : "-"}
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => openMatchModal(roundIndex, matchIndex)}
+                      style={styles.playerNameArea}
+                    >
+                      <Text style={styles.playerText}>
+                        {match.joueur2.name}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
               </View>
             ))}
           </View>
@@ -668,7 +938,148 @@ const styles = StyleSheet.create({
   },
   matches: { flexDirection: "column" },
   match: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
-  player: { flex: 1, padding: 10, backgroundColor: "#333", borderRadius: 8 },
+  player: {
+    flex: 1,
+    padding: 10,
+    backgroundColor: "#333",
+    borderRadius: 8,
+    justifyContent: "center",
+  },
+  playerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  playerRowReverse: {
+    flexDirection: "row-reverse",
+  },
+  playerNameArea: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 6,
+  },
+  playerButton: {
+    alignItems: "center",
+    justifyContent: "center",
+    width: "100%",
+  },
+  scoreInput: {
+    width: 50,
+    height: 38,
+    borderWidth: 1,
+    borderColor: "#555",
+    borderRadius: 8,
+    color: "white",
+    textAlign: "center",
+  },
+  scoreText: {
+    color: "white",
+    fontWeight: "bold",
+    width: 40,
+    textAlign: "center",
+  },
+  scoreLeft: {
+    marginRight: 10,
+  },
+  scoreRight: {
+    marginLeft: 10,
+  },
+  byeText: { color: "#888", textAlign: "center" },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalContent: {
+    width: "90%",
+    backgroundColor: "#222",
+    borderRadius: 16,
+    padding: 20,
+    shadowColor: "#000",
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "white",
+    marginBottom: 16,
+    textAlign: "center",
+  },
+  modalLabel: {
+    color: "white",
+    marginTop: 12,
+    marginBottom: 16,
+    fontSize: 18,
+    fontWeight: "bold",
+  },
+  modalInput: {
+    width: "100%",
+    height: 44,
+    borderWidth: 1,
+    borderColor: "#555",
+    borderRadius: 10,
+    color: "white",
+    paddingHorizontal: 12,
+    marginBottom: 4,
+  },
+  modalMatchRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  modalMatchColumn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "flex-start",
+  },
+  modalScoreInput: {
+    width: 100,
+    height: 80,
+    borderWidth: 0,
+    borderRadius: 10,
+    backgroundColor: "#333",
+    color: "white",
+    textAlign: "center",
+    marginTop: 6,
+    fontSize: 36,
+  },
+  modalVs: {
+    color: "white",
+    fontSize: 16,
+    fontWeight: "bold",
+    marginHorizontal: 12,
+    marginTop: 85,
+  },
+  modalButtons: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 20,
+  },
+  modalButtonPrimary: {
+    flex: 1,
+    backgroundColor: "#0a84ff",
+    padding: 12,
+    borderRadius: 10,
+    alignItems: "center",
+    marginLeft: 8,
+  },
+  modalButtonSecondary: {
+    flex: 1,
+    backgroundColor: "#444",
+    padding: 12,
+    borderRadius: 10,
+    alignItems: "center",
+    marginRight: 8,
+  },
+  modalButtonText: {
+    color: "white",
+    fontWeight: "bold",
+  },
   winner: { backgroundColor: "gold" },
   locked: { opacity: 0.6 },
   playerText: { color: "white", textAlign: "center" },
